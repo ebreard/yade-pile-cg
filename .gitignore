@@ -1,0 +1,10 @@
+__pycache__/
+runs/
+data/
+cg/*/
+cg/*.log
+analysis/out/
+analysis/movie_frames_*/
+*.h5
+*.vtkhdf
+*.yade.gz
