@@ -10,7 +10,9 @@ the friction μ = τ/p with all its contributions (normal and tangential contact
 The fields satisfy the momentum balance up to the base and the conduit wall, whose fixed particles PySammos
 treats as a boundary (Weinhart et al., 2012).
 
-`results/` holds the movie of the four small piles (static before the injection) and the figures.
+`results/` holds the movie and the figure of four big piles (`mini_volcanoes_big.mp4`, `fig_pile_big.png`; 30,000
+grains in 2D, 83,000 in 3D) and of four small ones (`mini_volcanoes_static_first.mp4`, `fig_pile_mini.png`; about
+5,000 and 22,000 grains). Every pile is static before the injection.
 
 ## Files
 
@@ -33,7 +35,7 @@ Requirements: YADE 2023.02a or later, PySammos (main branch) with its requiremen
    cluster, `run_pile.sbatch` runs the same command (set the account and `YADE_PILE`).
 2. Copy `runs/NAME` to `data/NAME`, then `bash analysis/run_case.sh NAME DIM` (coarse graining and friction).
 3. For the movie, coarse-grain every dump: `python cg/cg_run.py data/NAME:cg/NAME/movie:DIM:0:N` (N = last
-   injection dump), then `python analysis/movie.py mini`; the figure: `python analysis/figure.py mini`.
+   injection dump), then `python analysis/movie.py SIZE`; the figure: `python analysis/figure.py SIZE`.
 
 A shorter starting point is the YADE example of PySammos (`examples/YADE_pile`): one YADE script, its
 `config.ini`, `compute_CG.py` and a notebook.

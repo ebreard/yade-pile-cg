@@ -1,12 +1,13 @@
 """Movie of the piles fed from below (the mini volcanoes): grains on the left of each pile, CG friction and CG
 velocity on the right, as in figure.py; below the base, the top of the conduit (down to 30% of the pile height).
 
-    python movie.py [small|mini|big]  frames in analysis/movie_frames_<size>/, movie analysis/mini_volcanoes_<size>.mp4
+    python movie.py [small|mini|big] [K0]  frames in analysis/movie_frames_<size>/, movie analysis/mini_volcanoes_<size>.mp4
 
 Needs the CG of every dump 0..ninj without averaging:
     cg_run.py data/<case>:cg/<case>/movie:DIM:0:NINJ
 Stress, solid fraction and velocity are averaged over a centred window of up to 5 dumps (0.5 s) before mu = tau/p;
-the static pile (dump 0) alone. A pile whose injection ends earlier holds its last dump.
+the static pile (dump 0) alone. A pile whose injection ends earlier holds its last dump, and the title says when
+it ended. With K0, only the frames from K0 on are drawn again (the earlier ones are kept).
 """
 import os
 import subprocess
@@ -149,8 +150,10 @@ def frame(cases, k, t):
             bb = gs[i // 2, 0].get_position(fig)
             fig.text(0.012, bb.y0 + 0.5 * bb.height, ROWS[C["dim"]], rotation=90, ha="center", va="center",
                      fontsize=12)
-    fig.text(0.5, 0.985, "static piles, the injection starts" if k == 0 else f"t = {t:.1f} s of injection",
-             ha="center", va="top", fontsize=14)
+    ended = {C["dim"]: C["T"][C["n"]] for C in cases if k > C["n"]}                # piles that hold their last dump
+    title = "static piles, the injection starts" if k == 0 else f"t = {t:.1f} s of injection"
+    title += "".join(f" ({d}D: ended at {te:.1f} s)" for d, te in sorted(ended.items()))
+    fig.text(0.5, 0.985, title, ha="center", va="top", fontsize=14)
     lax = fig.add_subplot(gs[2, :])
     lax.set_axis_off()
     cax = lax.inset_axes([0.02, 0.55, 0.2, 0.2])
@@ -184,7 +187,10 @@ def main():
     for C in cases:                                                  # one clock for all panels
         assert all(abs(C["T"][k] - ref[k]) < 0.02 for k in range(C["n"] + 1)), C["tag"]
     os.makedirs(FRAMES, exist_ok=True)
+    k0 = int(sys.argv[2]) if len(sys.argv) > 2 else 0
     for k in range(K + 1):
+        if k < k0 and os.path.isfile(f"{FRAMES}/f{k:03d}.png"):
+            continue
         fig = frame(cases, k, ref[k])
         fig.savefig(f"{FRAMES}/f{k:03d}.png", dpi=DPI)
         plt.close(fig)

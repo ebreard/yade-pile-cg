@@ -44,6 +44,7 @@ PREFIX = {"big": "big", "small": "pile", "mini": "mini"}[SIZE]
 CASES = [(f"{PREFIX}2d_bo0", "2D, Bo = 0", 2), (f"{PREFIX}2d_bo5", "2D, Bo = 5", 2),
          (f"{PREFIX}3d_bo0", "3D, Bo = 0", 3), (f"{PREFIX}3d_bo5", "3D, Bo = 5", 3)]
 FIGNAME = f"{ROOT}/analysis/fig_pile_{SIZE}.png"
+PHI_EDGE = 0.5          # pile outline: CG solid fraction above half its bulk value (its value at a free surface)
 
 
 def npz(path):
@@ -65,14 +66,14 @@ def load(tag, dim):
 
 
 def bulk(R):
-    """Nodes inside the pile outline: in each column, every node up to the highest dense node (CG solid fraction
-    above 0.75 x its 90th percentile, largest connected part). Pores inside the pile stay in the map."""
+    """Nodes inside the pile outline: in each column, every node up to the highest node where the CG solid fraction
+    is above PHI_EDGE x its 90th percentile (largest connected part). Pores inside the pile stay in the map."""
     x, y = np.round(R["x"] * 1e3, 4), np.round(R["y"] * 1e3, 4)
     xs, ys = np.unique(x), np.unique(y)
     I, J = np.searchsorted(ys, y), np.searchsorted(xs, x)
     phib = np.percentile(R["phi"][R["phi"] > 0.05], 90)
     B = np.zeros((len(ys), len(xs)), bool)
-    B[I, J] = (R["phi"] > 0.75 * phib) & (y > 0)
+    B[I, J] = (R["phi"] > PHI_EDGE * phib) & (y > 0)
     lab, n = ndimage.label(B)
     if n > 1:
         B = lab == 1 + np.argmax(np.bincount(lab.ravel())[1:])
@@ -122,13 +123,19 @@ def nice(v):
     return min((m * e for m in (1, 2, 5, 10)), key=lambda c: abs(c - v))
 
 
-def panel(ax, C, title):
-    ax.set_title(title, loc="left", fontsize=9, pad=3)
+def extent(G, S0):
+    """Axes limits of one pile panel: half width and top (mm), and the height/width of its axes."""
+    half, top = G["half"], max(G["top"], S0[:, 1].max())
+    return half, top, (1.12 * top + 3 * D) / (2 * (half + D))
+
+
+def panel(ax, C, G, S0):
+    ax.set_anchor("S")                                        # the bases of the two piles of a row line up
     ax.set_axis_off()
     if C is None:
         return None
-    G, S0, R = grains(C["run"], C["b"], C["dim"]), surface(C["run"], C["dim"]), C["R"]
-    half, top = G["half"], max(G["top"], S0[:, 1].max())
+    R = C["R"]
+    half, top, _ = extent(G, S0)
     ax.set_aspect("equal")
     ax.set_xlim(-half - D, half + D)
     ax.set_ylim(-3 * D, 1.12 * top)
@@ -169,12 +176,22 @@ def panel(ax, C, title):
 
 def main():
     data = [load(tag, dim) for tag, _, dim in CASES]
-    fig = plt.figure(figsize=(7.4, 7.4))
-    gs = fig.add_gridspec(4, 2, height_ratios=[1, 1, 0.16, 1.05], hspace=0.28, wspace=0.05,
-                          left=0.03, right=0.97, top=0.96, bottom=0.07)
+    geo = [(None, None) if C is None else (grains(C["run"], C["b"], C["dim"]), surface(C["run"], C["dim"]))
+           for C in data]
+    # row heights (inches) from the shape of the piles, whose axes are equal: no empty band above flat piles
+    width, gap, top_m, bot_m = 0.94 * 7.4 / 2.05, 0.42, 0.30, 0.55
+    rows = [width * max((extent(G, S)[2] for G, S in geo[r:r + 2] if G is not None), default=0.4) + 0.05
+            for r in (0, 2)] + [0.28, 2.1]
+    H = sum(rows) + 3 * gap + top_m + bot_m
+    fig = plt.figure(figsize=(7.4, H))
+    gs = fig.add_gridspec(4, 2, height_ratios=rows, hspace=gap / np.mean(rows), wspace=0.05,
+                          left=0.03, right=0.97, top=1 - top_m / H, bottom=bot_m / H)
     quiv = None
     for i, ((tag, label, dim), C) in enumerate(zip(CASES, data)):
-        q = panel(fig.add_subplot(gs[i // 2, i % 2]), C, "$\\mathbf{" + "abcd"[i] + "}$   " + label)
+        q = panel(fig.add_subplot(gs[i // 2, i % 2]), C, *geo[i])
+        bb = gs[i // 2, i % 2].get_position(fig)                   # title at the top of the cell
+        fig.text(bb.x0, bb.y1 + 0.04 / H, "$\\mathbf{" + "abcd"[i] + "}$   " + label, ha="left", va="bottom",
+                 fontsize=9)
         quiv = quiv or q
     lax = fig.add_subplot(gs[2, :])
     lax.set_axis_off()
